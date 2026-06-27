@@ -40,7 +40,7 @@ Anda tidak perlu menginstal komponen secara manual. Kami telah menyediakan skrip
 Jalankan perintah sakti berikut di terminal VPS Anda:
 
 ```bash
-bash <(curl -Ls [https://raw.githubusercontent.com/tanilink/Scanbug/main/install.sh](https://raw.githubusercontent.com/tanilink/Scanbug/main/install.sh))
+bash <(curl -Ls https://raw.githubusercontent.com/tanilink/Scanbug/main/install.sh)
 ```
 ---
 
