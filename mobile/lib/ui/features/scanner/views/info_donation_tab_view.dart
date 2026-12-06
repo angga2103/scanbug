@@ -16,20 +16,22 @@ class InfoDonationTabView extends StatelessWidget {
 
   static const _danaNumber = '081775700114';
   static const _waNumber = '6281775700114';
+  static const _waGreeting =
+      'Halo Mas Angga! 👋 Saya baru mencoba aplikasi Scanbug Pro dan pengalamannya seru serta sangat membantu! 🙌 '
+      'Saya ingin menyapa sekaligus membuka obrolan—siapa tahu kita bisa berkolaborasi atau berbagi ide menarik untuk pengembangan ke depannya. '
+      'Sehat dan sukses selalu ya, Mas!';
 
   Future<void> _openWhatsApp() async {
     final uri = Uri.parse(
-      'https://wa.me/$_waNumber?text=${Uri.encodeComponent("Halo Mas Angga, saya pengguna aplikasi Scanbug Pro v3.1...")}',
+      'https://wa.me/$_waNumber?text=${Uri.encodeComponent(_waGreeting)}',
     );
     try {
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
-        await Clipboard.setData(const ClipboardData(text: _danaNumber));
-        onNotify('Nomor WA $_danaNumber disalin ke clipboard.');
+        onNotify('Tidak dapat membuka WhatsApp. Pastikan WhatsApp terpasang.', isError: true);
       }
     } catch (_) {
-      await Clipboard.setData(const ClipboardData(text: _danaNumber));
-      onNotify('Nomor WA $_danaNumber disalin ke clipboard.');
+      onNotify('Tidak dapat membuka WhatsApp. Pastikan WhatsApp terpasang.', isError: true);
     }
   }
 
@@ -75,47 +77,58 @@ class InfoDonationTabView extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: Column(
               children: [
                 Container(
-                  width: 56,
-                  height: 56,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF00D4FF).withValues(alpha: 0.25),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  child: Icon(Icons.radar_rounded, size: 30, color: cs.primary),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 const Text(
                   'Scanbug Pro v3.1',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
                     color: cs.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '100% GRATIS • TANPA LIMIT • TANPA VPS',
+                    '100% GRATIS • TANPA LIMIT',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       color: cs.primary,
-                      letterSpacing: 0.5,
+                      letterSpacing: 0.6,
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Tools Bug Hunter, Subdomain Finder, Port Scanner, & HTTP/WebSocket Prober langsung dari koneksi internet HP Anda.',
+                  'Tools Bug Hunter, Subdomain Finder, Port Scanner, & HTTP/WebSocket Prober yang cepat, praktis, dan akurat.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -152,13 +165,78 @@ class InfoDonationTabView extends StatelessWidget {
                     style: TextStyle(fontSize: 12),
                   ),
                 ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _openWhatsApp,
-                    icon: const Icon(Icons.chat_rounded, size: 18),
-                    label: const Text('Hubungi WhatsApp Support (081775700114)'),
+                const SizedBox(height: 8),
+                Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    onTap: _openWhatsApp,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Ink(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF25D366), Color(0xFF128C7E)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF25D366).withValues(alpha: 0.30),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.20),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.forum_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Chat WhatsApp Admin',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Sapa, beri masukan, atau ajak kolaborasi',
+                                  style: TextStyle(
+                                    color: Color(0xFFE8FFF2),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],

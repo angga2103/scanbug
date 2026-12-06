@@ -53,7 +53,7 @@ class _HomeTabViewState extends State<HomeTabView> {
         final net = vm.networkInfo;
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
             Card(
               child: Padding(

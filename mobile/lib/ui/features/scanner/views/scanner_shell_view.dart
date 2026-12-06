@@ -57,20 +57,33 @@ class _ScannerShellViewState extends State<ScannerShellView> {
       listenable: vm,
       builder: (context, _) {
         final pct = (vm.progress * 100).round();
-        final showFab = _tabIndex <= 1;
+        final showStopFab = _tabIndex == 1 && vm.isScanning;
 
         return Scaffold(
           appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            title: Row(
               children: [
-                const Text(
-                  'Scanbug Pro v3.1',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                ClipOval(
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    width: 30,
+                    height: 30,
+                    fit: BoxFit.cover,
+                  ),
                 ),
-                Text(
-                  '${vm.completedCount}/${vm.totalQueueCount} ($pct%) • ${vm.statusLabel}',
-                  style: Theme.of(context).textTheme.labelSmall,
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Scanbug Pro v3.1',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                    ),
+                    Text(
+                      '${vm.completedCount}/${vm.totalQueueCount} ($pct%) • ${vm.statusLabel}',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -120,14 +133,13 @@ class _ScannerShellViewState extends State<ScannerShellView> {
               ),
             ],
           ),
-          floatingActionButton: showFab
+          floatingActionButton: showStopFab
               ? FloatingActionButton.extended(
                   onPressed: _triggerScan,
-                  backgroundColor:
-                      vm.isScanning ? Colors.redAccent : Theme.of(context).colorScheme.primary,
+                  backgroundColor: Colors.redAccent,
                   foregroundColor: Colors.white,
-                  icon: Icon(vm.isScanning ? Icons.stop_rounded : Icons.play_arrow_rounded),
-                  label: Text(vm.isScanning ? 'Stop' : 'Scan'),
+                  icon: const Icon(Icons.stop_rounded),
+                  label: const Text('Stop'),
                 )
               : null,
           bottomNavigationBar: NavigationBar(

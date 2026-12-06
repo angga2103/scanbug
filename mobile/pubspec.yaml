@@ -1,7 +1,7 @@
 name: scanbug_pro
 description: "Scanbug Pro v3.1 — Full Free Cloudflare, CDN, Subdomain & Bug Host Scanner"
 publish_to: 'none'
-version: 3.1.0+4
+version: 3.1.1+5
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -24,4 +24,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/images/app_logo.png
     - assets/images/qris.jpeg

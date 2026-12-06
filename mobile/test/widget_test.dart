@@ -107,7 +107,7 @@ void main() {
     });
   });
 
-  testWidgets('ScanbugProApp renders auto-scan home and Donation tab without GitHub info',
+  testWidgets('ScanbugProApp renders auto-scan home without duplicate FAB and Donation tab cleanly',
       (WidgetTester tester) async {
     final repo = ScanRepository(
       localService: LocalScannerService(),
@@ -119,14 +119,23 @@ void main() {
     expect(find.text('Scanbug Pro v3.1'), findsOneWidget);
     expect(find.text('Mulai Scan Otomatis'), findsOneWidget);
     expect(find.text('Grab Subs'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
 
     // Navigate to Donasi tab
     await tester.tap(find.text('Donasi'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Donasi Sukarela (QRIS)'), findsOneWidget);
-    expect(find.text('081775700114'), findsOneWidget);
+    expect(find.text('Chat WhatsApp Admin'), findsOneWidget);
+    expect(find.textContaining('TANPA VPS', findRichText: true), findsNothing);
+    expect(find.textContaining('koneksi internet HP', findRichText: true), findsNothing);
     expect(find.textContaining('github', findRichText: true), findsNothing);
-    expect(find.byType(Image), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Donasi Sukarela (QRIS)'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Donasi Sukarela (QRIS)'), findsOneWidget);
+    expect(find.byType(Image), findsAtLeastNWidgets(2));
   });
 }
