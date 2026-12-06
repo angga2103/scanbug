@@ -1,30 +1,23 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
-enum EngineMode {
-  local,
-  vps,
-}
-
 class AppSettings {
   const AppSettings({
-    this.engineMode = EngineMode.local,
-    this.vpsUrl = '',
-    this.licenseKey = '',
-    this.threads = 10,
-    this.timeoutMs = 3000,
-    this.ports = '80,443,8080,8443',
+    this.autoSubdomain = true,
+    this.threads = 8,
+    this.timeoutMs = 3500,
+    this.ports = '80,443',
     this.probeHttp = true,
+    this.customSni = '',
     this.themeMode = ThemeMode.dark,
   });
 
-  final EngineMode engineMode;
-  final String vpsUrl;
-  final String licenseKey;
+  final bool autoSubdomain;
   final int threads;
   final int timeoutMs;
   final String ports;
   final bool probeHttp;
+  final String customSni;
   final ThemeMode themeMode;
 
   List<int> get parsedPorts {
@@ -39,52 +32,44 @@ class AppSettings {
   }
 
   AppSettings copyWith({
-    EngineMode? engineMode,
-    String? vpsUrl,
-    String? licenseKey,
+    bool? autoSubdomain,
     int? threads,
     int? timeoutMs,
     String? ports,
     bool? probeHttp,
+    String? customSni,
     ThemeMode? themeMode,
   }) {
     return AppSettings(
-      engineMode: engineMode ?? this.engineMode,
-      vpsUrl: vpsUrl ?? this.vpsUrl,
-      licenseKey: licenseKey ?? this.licenseKey,
+      autoSubdomain: autoSubdomain ?? this.autoSubdomain,
       threads: threads ?? this.threads,
       timeoutMs: timeoutMs ?? this.timeoutMs,
       ports: ports ?? this.ports,
       probeHttp: probeHttp ?? this.probeHttp,
+      customSni: customSni ?? this.customSni,
       themeMode: themeMode ?? this.themeMode,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'engineMode': engineMode.name,
-        'vpsUrl': vpsUrl,
-        'licenseKey': licenseKey,
+        'autoSubdomain': autoSubdomain,
         'threads': threads,
         'timeoutMs': timeoutMs,
         'ports': ports,
         'probeHttp': probeHttp,
+        'customSni': customSni,
         'themeMode': themeMode.name,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
-    final modeName = json['engineMode'] as String?;
     final themeName = json['themeMode'] as String?;
     return AppSettings(
-      engineMode: EngineMode.values.firstWhere(
-        (m) => m.name == modeName,
-        orElse: () => EngineMode.local,
-      ),
-      vpsUrl: (json['vpsUrl'] as String?) ?? '',
-      licenseKey: (json['licenseKey'] as String?) ?? '',
-      threads: ((json['threads'] as num?)?.toInt() ?? 10).clamp(1, 30),
-      timeoutMs: ((json['timeoutMs'] as num?)?.toInt() ?? 3000).clamp(500, 10000),
-      ports: (json['ports'] as String?) ?? '80,443,8080,8443',
+      autoSubdomain: (json['autoSubdomain'] as bool?) ?? true,
+      threads: ((json['threads'] as num?)?.toInt() ?? 8).clamp(1, 25),
+      timeoutMs: ((json['timeoutMs'] as num?)?.toInt() ?? 3500).clamp(1000, 10000),
+      ports: (json['ports'] as String?) ?? '80,443',
       probeHttp: (json['probeHttp'] as bool?) ?? true,
+      customSni: (json['customSni'] as String?) ?? '',
       themeMode: ThemeMode.values.firstWhere(
         (t) => t.name == themeName,
         orElse: () => ThemeMode.dark,

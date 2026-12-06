@@ -7,11 +7,6 @@ Thumbs.db
 *.iml
 *.swp
 
-# Backend
-backend/node_modules/
-backend/.env
-backend/data/
-
 # Flutter / Android
 mobile/.dart_tool/
 mobile/.packages

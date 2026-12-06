@@ -1,33 +1,20 @@
-# 🚀 Scanbug Pro v3.0 (Android APK + Web PWA + Node.js API)
+# 🚀 Scanbug Pro v3.1 (Android APK — Full Free Edition)
 
-[![CI Verification](https://github.com/angga2103/scanbug/actions/workflows/ci.yml/badge.svg)](https://github.com/angga2103/scanbug/actions/workflows/ci.yml)
-[![Build Android APK](https://github.com/angga2103/scanbug/actions/workflows/build-apk.yml/badge.svg)](https://github.com/angga2103/scanbug/actions/workflows/build-apk.yml)
-
-**Scanbug Pro v3.0** adalah versi pengembangan dan perapihan menyeluruh dari proyek **Scanner Pro v2.7 (tanilink/Scanbug)**. Kini hadir dengan arsitektur monorepo yang rapi, perbaikan celah keamanan kritis, **aplikasi Android native (APK)** dengan **Mode Lokal tanpa VPS**, **HTTP/WebSocket Bug Host Prober**, deteksi **Multi-CDN**, serta **GitHub Actions CI/CD otomatis untuk build APK**.
+**Scanbug Pro v3.1** adalah aplikasi Android native (*standalone*) untuk **Bug Hunting, Subdomain Discovery Otomatis, Port Scanning, Deteksi Multi-CDN, dan HTTP/TLS/WebSocket Probing** yang berjalan **100% gratis langsung menggunakan koneksi data seluler atau Wi-Fi HP tanpa butuh VPS, tanpa lisensi, dan tanpa limit harian**.
 
 ---
 
-## ✨ Peningkatan & Fitur Baru di v3.0
+## ✨ Fitur Utama v3.1
 
-### 📱 Aplikasi Android Native (`mobile/` — Flutter APK)
-- **Dual Engine Mode:**
-  - **Mode Lokal (Direct / Tanpa VPS):** Menjalankan DNS lookup, TCP port scan, HTTP/HTTPS/WebSocket Bug Probe, GeoIP, dan 6-source Subdomain Grabber **langsung dari perangkat Android** tanpa perlu menyewa VPS.
-  - **Mode Server VPS API:** Terhubung penuh dengan backend Node.js v3.0 & sistem lisensi poin VIP.
-- **Multi-Source Subdomain Grabber (6 Sumber Paralel):** JLDC Anubis, crt.sh, AlienVault OTX, ThreatMiner, HackerTarget, dan RapidDNS.
-- **Support Domain, IPv4 & CIDR Expansion:** Mendukung input gabungan domain, IP mentah (`104.16.132.229`), hingga rentang CIDR (`104.16.132.0/28`).
-- **HTTP / WebSocket Bug Host Probe:** Mengecek kode status HTTP (`200`, `101 WS`, `403`, `301`), header `Server`, `CF-Ray`, serta kesiapan upgrade `WebSocket`.
-- **Deteksi Multi-CDN Akurat:** Otomatis mengenali **Cloudflare, Fastly, CloudFront, dan Akamai** (dari IP CIDR maupun HTTP headers).
-- **UI Modern Material 3:** Dark/Light Mode, progress bar real-time, pencarian & pengurutan (Terbaru / Ping Tercepat / Aktif), filter chip (`SEMUA`, `ACTIVE`, `CLOUDFLARE`, `CDN LAIN`, `NON-CF`, `WS READY`), riwayat scan tersimpan, serta **Export TXT/CSV & Share native**.
-
-### 🌐 Web PWA v3.0 (`web/`)
-- Kode dipisah modular (`web/index.html`, `web/css/style.css`, `web/js/app.js`, `web/js/cdn.js`, `web/js/export.js`, `web/sw.js`).
-- Semua bug v2.7 diperbaiki: counter **CF IPs** & **progress bar** kini aktif real-time, seluruh setting (`threads`, `timeout`, `ports`, `probeHttp`, `theme`) tersimpan ke `localStorage`, proteksi XSS, impor file `.txt`, dan tombol **Tes API**.
-
-### ⚙️ Backend Node.js & Telegram Admin Bot (`backend/`)
-- Dipisahkan bersih dari `install.sh` ke modul terstruktur (`src/services/`, `src/utils/`) + automated test (`npm test`).
-- **Perbaikan Keamanan Kritis:** Menghapus celah *Command Injection* (`exec("curl ...")`) dan menggantinya dengan `axios` + validasi domain/IP/port ketat.
-- **Endpoint Baru:** `GET /health`, `GET /status`, `GET /dns`, `GET /probe` (HTTP/WS/SNI), serta penyempurnaan `/subdomain` (6 sumber) dan `/tcp` (GeoIP cache + multi-CDN + custom timeout).
-- **Telegram Admin Panel v3.0:** Tambahan fitur **Top-up Poin**, **Statistik Server**, dan **Clear Cache** langsung dari Telegram.
+- **⚡ 100% Gratis & Tanpa VPS:** Semua proses DNS, TCP socket, HTTP/TLS SNI probe, dan subdomain finder berjalan langsung dari koneksi internet HP Anda — lebih akurat untuk menguji *bug host* pada jaringan operator seluler.
+- **🎯 Alur Serba Otomatis (1 Tombol SCAN):**
+  - Cukup masukkan **Domain**, **IPv4**, **`IP:Port`**, atau **CIDR (`104.16.132.0/29`)** lalu tekan **Mulai Scan Otomatis**.
+  - Jika input berupa **IP / CIDR**, langsung dipindai tanpa pesan error.
+  - Jika input berupa **Domain** dan opsi **Auto Cari Subdomain** aktif, domain utama langsung dipindai terlebih dahulu sambil otomatis mencari & memindai subdomain di latar belakang.
+- **🌐 3-Lapis DNS Resolver + CNAME:** System DNS → Cloudflare DoH → Google DoH + pembacaan record CNAME untuk ketangguhan maksimal di jaringan seluler.
+- **🔐 Real TLS/SNI + HTTP/WebSocket Prober:** Mengirim SNI hostname yang benar (mendukung **Custom SNI** di Setting), menampilkan status HTTP (`200 / 301 / 403 / 101`), header `Server`, `CF-Ray`, serta badge **WS** dan multi-CDN (**Cloudflare, Fastly, CloudFront, Akamai**).
+- **📊 Filter, Pencarian, Riwayat & Export:** Filter cepat (`SEMUA / ACTIVE / CLOUDFLARE / CDN LAIN / NON-CF / WS READY`), urutkan ping tercepat, riwayat scan tersimpan lokal, salin aktif, export **CSV**, dan **Share** native.
+- **❤️ Halaman Info Developer & Donasi Sukarela QRIS:** Dilengkapi QRIS tertanam offline di aplikasi (bisa zoom fullscreen & simpan/bagikan) serta tombol salin DANA & chat WhatsApp Support.
 
 ---
 
@@ -36,53 +23,37 @@
 ```text
 scanbug/
 ├── .github/workflows/
-│   ├── build-apk.yml     # Auto-build APK (Universal + Split-per-ABI) & GitHub Release
-│   └── ci.yml            # Unit test backend & Flutter analyze/test
-├── backend/              # Server API Node.js + Telegram Admin Bot
-├── web/                  # Aplikasi Web PWA v3.0
-├── mobile/               # Source code Android APK (Flutter)
-├── install.sh            # One-Click VPS Auto-Installer (Ubuntu/Debian)
-└── qris.jpeg             # QRIS donasi proyek asli
+│   ├── ci.yml                  # Flutter analyze & unit/widget tests
+│   └── build-apk.yml           # Auto-build APK (Universal + Split ABI) & Release
+├── mobile/                     # Source code aplikasi Android (Flutter)
+│   ├── assets/images/qris.jpeg # Aset QRIS offline di dalam APK
+│   └── lib/                    # Clean Architecture (Domain / Data / UI MVVM)
+├── qris.jpeg
+└── README.md
 ```
 
 ---
 
-## 📥 Download Android APK (GitHub Actions)
+## 📥 Build & Unduh APK
 
-Setiap push ke `main` otomatis membangun file APK melalui workflow **Build Android APK**:
-1. Buka tab **Actions** → pilih workflow **Build Android APK** terbaru yang berstatus hijau.
-2. Unduh artifact **`scanbug-pro-apks`** yang berisi:
-   - `ScanbugPro-v3.0.0-universal.apk` (kompatibel di semua perangkat Android)
-   - `ScanbugPro-v3.0.0-arm64-v8a.apk` (Android modern 64-bit, ukuran lebih kecil)
-   - `ScanbugPro-v3.0.0-armeabi-v7a.apk` (Android 32-bit)
-   - `ScanbugPro-v3.0.0-x86_64.apk` (Emulator/x86)
-   - `SHA256SUMS.txt`
-3. Untuk menerbitkan ke halaman **Releases**, cukup buat tag baru (misal `git tag v3.0.0 && git push origin v3.0.0`) atau jalankan `workflow_dispatch` dengan opsi `create_release: true`.
+Setiap push ke branch `main` otomatis menjalankan workflow **Build Android APK** dan menghasilkan artifact **`scanbug-pro-apks`**:
+- `ScanbugPro-v3.1.0-universal.apk` *(cocok untuk semua HP Android)*
+- `ScanbugPro-v3.1.0-arm64-v8a.apk` *(HP Android 64-bit, ukuran lebih ringan)*
+- `ScanbugPro-v3.1.0-armeabi-v7a.apk` *(HP Android 32-bit)*
+- `ScanbugPro-v3.1.0-x86_64.apk` *(Emulator / x86)*
+- `SHA256SUMS.txt`
 
 ---
 
-## 🛠️ Instalasi Backend VPS (Auto-Installer)
+## ☕ Dukungan & Donasi Sukarela
 
-```bash
-bash <(curl -Ls https://raw.githubusercontent.com/angga2103/scanbug/main/install.sh)
-```
+Aplikasi ini sepenuhnya **gratis tanpa batasan**. Jika bermanfaat, Anda dapat mendukung pengembangan secara sukarela melalui:
 
-Atau jalankan secara lokal untuk pengembangan:
-
-```bash
-cd backend
-cp .env.example .env
-npm install
-npm test
-npm start
-```
-
----
-
-## ☕ Kredit & Donasi
-
-Berbasis dari karya asli **Scanner Pro v2.7** oleh Mas Angga/Ansor (`tanilink/Scanbug`), dirapikan dan dikembangkan ke **Scanbug Pro v3.0**.
+- 💳 **DANA / E-Wallet:** `081775700114` (A.N. Mas Angga / Ansor)
+- 📱 **WhatsApp Support:** `081775700114`
+- 📱 **QRIS (GPN):**
 
 <p align="center">
-  <img src="qris.jpeg" alt="QRIS Donasi" width="300">
+  <img src="qris.jpeg" alt="QRIS Donasi Mas Angga Store" width="300">
 </p>
+<p align="center"><b>MAS ANGGA STORE, PULSA & INTERNET</b></p>

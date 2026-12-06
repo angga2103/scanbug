@@ -23,6 +23,36 @@ class ResultsTabView extends StatelessWidget {
         final items = viewModel.filteredResults;
         return Column(
           children: [
+            if (viewModel.liveActivity.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                child: Row(
+                  children: [
+                    if (viewModel.isScanning)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 8),
+                        child: SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    Expanded(
+                      child: Text(
+                        viewModel.liveActivity,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11.5,
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Row(
@@ -32,7 +62,7 @@ class ResultsTabView extends StatelessWidget {
                       onChanged: viewModel.setSearchQuery,
                       style: const TextStyle(fontSize: 13),
                       decoration: const InputDecoration(
-                        hintText: 'Cari domain, IP, negara, CDN...',
+                        hintText: 'Cari domain, IP, ISP, negara, CDN...',
                         prefixIcon: Icon(Icons.search_rounded, size: 18),
                         isDense: true,
                         contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 12),
@@ -72,12 +102,12 @@ class ResultsTabView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
                   _FilterChip(
-                    label: 'SEMUA',
+                    label: 'SEMUA (${viewModel.results.length})',
                     selected: viewModel.filter == ResultFilter.all,
                     onTap: () => viewModel.setFilter(ResultFilter.all),
                   ),
                   _FilterChip(
-                    label: 'ACTIVE',
+                    label: 'ACTIVE (${viewModel.activeCount})',
                     selected: viewModel.filter == ResultFilter.active,
                     onTap: () => viewModel.setFilter(ResultFilter.active),
                   ),
@@ -118,9 +148,11 @@ class ResultsTabView extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            viewModel.results.isEmpty
-                                ? 'Tekan tombol Play untuk memulai scan'
-                                : 'Tidak ada hasil sesuai filter',
+                            viewModel.isScanning
+                                ? 'Sedang memindai target...'
+                                : viewModel.results.isEmpty
+                                    ? 'Masukkan domain atau IP di Home lalu tekan Scan'
+                                    : 'Tidak ada hasil sesuai filter',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -207,7 +239,7 @@ class _ResultCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: item.isActive
                         ? Colors.green.withValues(alpha: 0.15)
-                        : Colors.grey.withValues(alpha: 0.15),
+                        : Colors.red.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -217,20 +249,40 @@ class _ResultCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       color: item.isActive
                           ? (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
-                          : Colors.grey,
+                          : Colors.redAccent,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            if (item.cnames.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'CNAME: ${item.cnames.join(" → ")}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                      fontSize: 10.5,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+            const SizedBox(height: 6),
             if (item.ipResults.isEmpty)
               Text(
-                'DNS tidak mengembalikan alamat IPv4.',
-                style: Theme.of(context).textTheme.bodySmall,
+                item.diagnosticNote ?? 'DNS tidak mengembalikan alamat IPv4.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.orangeAccent),
               )
-            else
+            else ...[
               ...item.ipResults.map((ip) => _IpRow(ip: ip, onCopy: onCopy)),
+              if (!item.isActive && item.diagnosticNote != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  item.diagnosticNote!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10.5),
+                ),
+              ],
+            ],
           ],
         ),
       ),
@@ -257,7 +309,10 @@ class _IpRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 4,
             children: [
               GestureDetector(
                 onTap: () => onCopy(ip.ip),
@@ -266,33 +321,23 @@ class _IpRow extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'monospace',
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    fontSize: 12.5,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              if (ip.cdn != null)
+              if (ip.cdn != null) _MiniBadge(text: ip.cdn!.toUpperCase(), color: Colors.orange),
+              if (ip.probe?.websocket == true) const _MiniBadge(text: 'WS', color: Colors.purple),
+              if ((ip.probe?.statusCode ?? 0) > 0)
                 _MiniBadge(
-                  text: ip.cdn!.toUpperCase(),
-                  color: Colors.orange,
-                ),
-              if (ip.probe?.websocket == true) ...[
-                const SizedBox(width: 4),
-                const _MiniBadge(text: 'WS', color: Colors.purple),
-              ],
-              if ((ip.probe?.statusCode ?? 0) > 0) ...[
-                const SizedBox(width: 4),
-                _MiniBadge(
-                  text: 'HTTP ${ip.probe!.statusCode}',
+                  text: '${ip.probe!.protocol.toUpperCase()} ${ip.probe!.statusCode}',
                   color: Colors.blue,
                 ),
-              ],
             ],
           ),
           const SizedBox(height: 4),
           Text(
             '$flag ${ip.country}${ip.isp.isNotEmpty ? " • ${ip.isp}" : ""}'
-            '${(ip.probe?.server ?? "").isNotEmpty ? " • ${ip.probe!.server}" : ""}',
+            '${(ip.probe?.server ?? "").isNotEmpty ? " • Server: ${ip.probe!.server}" : ""}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10.5),
             overflow: TextOverflow.ellipsis,
           ),

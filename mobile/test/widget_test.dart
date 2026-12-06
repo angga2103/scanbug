@@ -1,8 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scanbug_pro/data/repositories/scan_repository.dart';
 import 'package:scanbug_pro/data/services/cdn_detector.dart';
 import 'package:scanbug_pro/data/services/local_scanner_service.dart';
-import 'package:scanbug_pro/data/services/remote_api_service.dart';
 import 'package:scanbug_pro/data/services/storage_service.dart';
 import 'package:scanbug_pro/domain/models/app_settings.dart';
 import 'package:scanbug_pro/domain/models/scan_models.dart';
@@ -10,7 +10,7 @@ import 'package:scanbug_pro/main.dart';
 import 'package:scanbug_pro/ui/features/scanner/view_models/scanner_view_model.dart';
 
 void main() {
-  group('CdnDetector', () {
+  group('CdnDetector & Target Parser', () {
     test('identifies Cloudflare, Fastly, CloudFront IPs accurately', () {
       expect(CdnDetector.isCloudflareIp('104.16.132.229'), isTrue);
       expect(CdnDetector.isCloudflareIp('172.67.10.20'), isTrue);
@@ -19,54 +19,65 @@ void main() {
       expect(CdnDetector.detectByIp('13.32.10.5'), equals('CloudFront'));
     });
 
-    test('expands CIDR ranges and sanitizes domains', () {
-      final ips = CdnDetector.expandCidr('104.16.132.0/30');
-      expect(ips, equals(['104.16.132.1', '104.16.132.2']));
-      expect(CdnDetector.sanitizeDomain('https://Sub.Example.COM/test'), equals('sub.example.com'));
+    test('parses mixed domains, URLs, raw IPs, IP:port, and CIDR ranges cleanly', () {
+      final targets = CdnDetector.parseTargets(
+        'https://Sub.Example.COM/path\n104.16.132.229:443, 1.1.1.1 104.16.132.0/30',
+      );
+      expect(
+        targets,
+        equals([
+          'sub.example.com',
+          '104.16.132.229',
+          '1.1.1.1',
+          '104.16.132.1',
+          '104.16.132.2',
+        ]),
+      );
       expect(CdnDetector.sanitizeDomain('bad;whoami'), isNull);
     });
 
-    test('detects CDN from HTTP response headers', () {
+    test('detects CDN from HTTP headers and CNAME records', () {
       expect(
         CdnDetector.detectByHeaders({'Server': 'cloudflare', 'CF-Ray': 'abc-SIN'}),
         equals('Cloudflare'),
       );
       expect(
-        CdnDetector.detectByHeaders({'x-amz-cf-id': 'xyz'}),
+        CdnDetector.detectByCnames(['d111111abcdef8.cloudfront.net']),
         equals('CloudFront'),
       );
     });
   });
 
   group('AppSettings & Export Formatters', () {
-    test('serializes and parses ports safely', () {
+    test('serializes and parses settings safely', () {
       const settings = AppSettings(
-        engineMode: EngineMode.vps,
-        vpsUrl: 'http://1.2.3.4:3001',
+        autoSubdomain: false,
         ports: '80, 443, invalid, 8080',
         threads: 12,
+        customSni: 'bug.example.com',
       );
       final restored = AppSettings.fromJsonString(settings.toJsonString());
-      expect(restored.engineMode, equals(EngineMode.vps));
-      expect(restored.vpsUrl, equals('http://1.2.3.4:3001'));
+      expect(restored.autoSubdomain, isFalse);
       expect(restored.parsedPorts, equals([80, 443, 8080]));
       expect(restored.threads, equals(12));
+      expect(restored.customSni, equals('bug.example.com'));
     });
 
     test('formats active text and CSV reports', () {
       final repo = ScanRepository(
         localService: LocalScannerService(),
-        remoteService: RemoteApiService(),
         storageService: StorageService(),
       );
       const sample = [
         DomainScanResult(
           target: 'cf.example.com',
           isActive: true,
+          cnames: ['cf.example.com.cdn.cloudflare.net'],
           ipResults: [
             IpScanResult(
               ip: '104.16.132.229',
               country: 'US',
+              isp: 'Cloudflare',
               cdn: 'Cloudflare',
               isCf: true,
               ports: [PortResult(port: 443, ok: true, latencyMs: 42)],
@@ -74,7 +85,7 @@ void main() {
                 ok: true,
                 port: 443,
                 protocol: 'https',
-                statusCode: 101,
+                statusCode: 200,
                 latencyMs: 55,
                 server: 'cloudflare',
                 websocket: true,
@@ -96,17 +107,26 @@ void main() {
     });
   });
 
-  testWidgets('ScanbugProApp renders home shell cleanly', (WidgetTester tester) async {
+  testWidgets('ScanbugProApp renders auto-scan home and Donation tab without GitHub info',
+      (WidgetTester tester) async {
     final repo = ScanRepository(
       localService: LocalScannerService(),
-      remoteService: RemoteApiService(),
       storageService: StorageService(),
     );
     final vm = ScannerViewModel(repository: repo);
     await tester.pumpWidget(ScanbugProApp(viewModel: vm));
 
-    expect(find.text('Scanbug Pro v3.0'), findsOneWidget);
-    expect(find.text('Grab Subs'), findsOneWidget);
-    expect(find.text('Scan'), findsOneWidget);
+    expect(find.text('Scanbug Pro v3.1'), findsOneWidget);
+    expect(find.text('Mulai Scan Otomatis'), findsOneWidget);
+    expect(find.text('Grab Subs'), findsNothing);
+
+    // Navigate to Donasi tab
+    await tester.tap(find.text('Donasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Donasi Sukarela (QRIS)'), findsOneWidget);
+    expect(find.text('081775700114'), findsOneWidget);
+    expect(find.textContaining('github', findRichText: true), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
   });
 }

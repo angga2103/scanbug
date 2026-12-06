@@ -8,7 +8,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../data/repositories/scan_repository.dart';
 import '../../../../data/services/cdn_detector.dart';
-import '../../../../data/services/remote_api_service.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../../domain/models/scan_models.dart';
 
@@ -30,14 +29,14 @@ class ScannerViewModel extends ChangeNotifier {
   List<ScanHistoryEntry> _history = [];
   List<ScanHistoryEntry> get history => List.unmodifiable(_history);
 
-  AuthInfo? _authInfo;
-  AuthInfo? get authInfo => _authInfo;
+  DeviceNetworkInfo? _networkInfo;
+  DeviceNetworkInfo? get networkInfo => _networkInfo;
+
+  bool _isCheckingNetwork = false;
+  bool get isCheckingNetwork => _isCheckingNetwork;
 
   bool _isScanning = false;
   bool get isScanning => _isScanning;
-
-  bool _isGrabbing = false;
-  bool get isGrabbing => _isGrabbing;
 
   bool _stopRequested = false;
 
@@ -50,8 +49,11 @@ class ScannerViewModel extends ChangeNotifier {
   double get progress =>
       _totalQueueCount == 0 ? 0.0 : (_completedCount / _totalQueueCount).clamp(0.0, 1.0);
 
-  String _statusLabel = 'IDLE';
+  String _statusLabel = 'SIAP';
   String get statusLabel => _statusLabel;
+
+  String _liveActivity = '';
+  String get liveActivity => _liveActivity;
 
   ResultFilter _filter = ResultFilter.all;
   ResultFilter get filter => _filter;
@@ -81,12 +83,6 @@ class ScannerViewModel extends ChangeNotifier {
       .where((r) => r.isActive && (r.hasWebSocket || r.hasCloudflare || r.hasOtherCdn))
       .length;
 
-  String? _lastHealthMessage;
-  String? get lastHealthMessage => _lastHealthMessage;
-
-  bool _isTestingHealth = false;
-  bool get isTestingHealth => _isTestingHealth;
-
   List<DomainScanResult> get filteredResults {
     final q = _searchQuery.trim().toLowerCase();
     final filtered = _results.where((item) {
@@ -107,12 +103,19 @@ class ScannerViewModel extends ChangeNotifier {
 
       if (q.isEmpty) return true;
       final hay = StringBuffer(item.target.toLowerCase());
+      for (final c in item.cnames) {
+        hay
+          ..write(' ')
+          ..write(c.toLowerCase());
+      }
       for (final ip in item.ipResults) {
         hay
           ..write(' ')
           ..write(ip.ip)
           ..write(' ')
           ..write(ip.country.toLowerCase())
+          ..write(' ')
+          ..write(ip.isp.toLowerCase())
           ..write(' ')
           ..write((ip.cdn ?? '').toLowerCase())
           ..write(' ')
@@ -136,6 +139,15 @@ class ScannerViewModel extends ChangeNotifier {
   Future<void> initialize() async {
     _settings = await _repo.loadSettings();
     _history = await _repo.loadHistory();
+    notifyListeners();
+  }
+
+  Future<void> refreshDeviceNetwork() async {
+    if (_isCheckingNetwork) return;
+    _isCheckingNetwork = true;
+    notifyListeners();
+    _networkInfo = await _repo.fetchDeviceNetworkInfo();
+    _isCheckingNetwork = false;
     notifyListeners();
   }
 
@@ -172,136 +184,132 @@ class ScannerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> toggleAutoSubdomain(bool enabled) async {
+    await updateSettings(_settings.copyWith(autoSubdomain: enabled));
+  }
+
   Future<void> toggleTheme() async {
     final nextMode = _settings.themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     await updateSettings(_settings.copyWith(themeMode: nextMode));
   }
 
-  Future<RemoteHealthResult> testVpsConnection(AppSettings candidate) async {
-    _isTestingHealth = true;
-    _lastHealthMessage = 'Menghubungi server...';
-    notifyListeners();
-
-    final res = await _repo.testVpsConnection(candidate);
-    _isTestingHealth = false;
-    _lastHealthMessage = res.statusSummary;
-    if (res.auth != null) _authInfo = res.auth;
-    notifyListeners();
-    return res;
-  }
-
-  Future<String> grabSubdomains() async {
-    if (_isGrabbing) return 'Sedang mengambil subdomain...';
-    final domains = _repo
-        .parseTargets(_rawInput)
-        .where((t) => !CdnDetector.isIpv4(t))
-        .toList();
-    if (domains.isEmpty) {
-      return 'Masukkan minimal 1 domain utama terlebih dahulu.';
-    }
-    if (_settings.engineMode == EngineMode.vps && _settings.vpsUrl.trim().isEmpty) {
-      return 'URL Server VPS belum diatur di menu Setting.';
-    }
-
-    _isGrabbing = true;
-    notifyListeners();
-
-    final batchId = 'GRAB-${DateTime.now().millisecondsSinceEpoch}';
-    final discovered = <String>{};
-    String? errorMsg;
-
-    try {
-      for (final dom in domains) {
-        final res = await _repo.grabSubdomains(
-          domain: dom,
-          settings: _settings,
-          batchId: batchId,
-        );
-        if (res.auth != null) _authInfo = res.auth;
-        discovered.addAll(res.subdomains);
-      }
-    } on RemoteQuotaExceededException catch (e) {
-      errorMsg = e.message;
-    } catch (e) {
-      errorMsg = 'Sebagian sumber gagal dihubungi.';
-    } finally {
-      _isGrabbing = false;
-    }
-
-    if (discovered.isNotEmpty) {
-      final merged = {..._repo.parseTargets(_rawInput), ...discovered}.toList();
-      _rawInput = merged.join('\n');
-      notifyListeners();
-      return 'Berhasil menemukan ${discovered.length} subdomain!';
-    }
-    notifyListeners();
-    return errorMsg ?? 'Tidak ada subdomain baru ditemukan.';
-  }
-
+  /// Fully automatic scan:
+  /// - Accepts any Domain, IPv4, IP:Port, or CIDR cleanly.
+  /// - Immediately scans initial targets so results appear right away.
+  /// - If Auto Subdomain is ON and domains exist, discovers & scans subdomains automatically.
   Future<String> startScan() async {
     if (_isScanning) return 'Pemindaian sedang berlangsung.';
-    final targets = _repo.parseTargets(_rawInput);
-    if (targets.isEmpty) return 'Isi minimal 1 target domain, IP, atau CIDR.';
-    if (_settings.engineMode == EngineMode.vps && _settings.vpsUrl.trim().isEmpty) {
-      return 'Mode VPS aktif, tetapi URL Server belum diisi di Setting.';
+
+    final initialTargets = _repo.parseTargets(_rawInput);
+    if (initialTargets.isEmpty) {
+      return 'Masukkan minimal 1 domain, IP, atau CIDR yang valid.';
     }
 
     _isScanning = true;
     _stopRequested = false;
     _results = [];
-    _totalQueueCount = targets.length;
     _completedCount = 0;
+    _totalQueueCount = initialTargets.length;
     _statusLabel = 'SCANNING';
+    _liveActivity = 'Memulai pemindaian ${initialTargets.length} target...';
     notifyListeners();
 
-    final queue = Queue<String>.from(targets);
-    final batchId = 'SCAN-${DateTime.now().millisecondsSinceEpoch}';
-    String? quotaError;
+    final seenTargets = <String>{...initialTargets};
+    final queue = Queue<String>.from(initialTargets);
+    bool discoveryDone = true;
+
+    final domainRoots = initialTargets.where((t) => !CdnDetector.isIpv4(t)).toList();
+    Future<void>? discoveryFuture;
+
+    if (_settings.autoSubdomain && domainRoots.isNotEmpty) {
+      discoveryDone = false;
+      discoveryFuture = () async {
+        int foundTotal = 0;
+        for (final root in domainRoots) {
+          if (_stopRequested) break;
+          _liveActivity = 'Mencari subdomain otomatis untuk $root...';
+          notifyListeners();
+          try {
+            final subs = await _repo.discoverSubdomains(root);
+            int addedForRoot = 0;
+            for (final sub in subs) {
+              if (_stopRequested) break;
+              if (seenTargets.add(sub)) {
+                queue.add(sub);
+                _totalQueueCount++;
+                addedForRoot++;
+                foundTotal++;
+              }
+            }
+            if (addedForRoot > 0) {
+              _liveActivity = 'Menemukan $foundTotal subdomain, memindai otomatis...';
+              notifyListeners();
+            }
+          } catch (_) {}
+        }
+        discoveryDone = true;
+        notifyListeners();
+      }();
+    }
 
     Future<void> worker() async {
-      while (queue.isNotEmpty && !_stopRequested && quotaError == null) {
+      while (!_stopRequested) {
+        if (queue.isEmpty) {
+          if (discoveryDone) break;
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+          continue;
+        }
         final target = queue.removeFirst();
+        _liveActivity = 'Memindai $target...';
+        notifyListeners();
+
         try {
           final outcome = await _repo.scanTarget(
             target: target,
             settings: _settings,
-            batchId: batchId,
           );
-          if (outcome.auth != null) _authInfo = outcome.auth;
-          _results.add(outcome.result);
-        } on RemoteQuotaExceededException catch (e) {
-          quotaError = e.message;
-          break;
-        } catch (_) {
-          _results.add(DomainScanResult(target: target, ipResults: const [], isActive: false));
+          _results.add(outcome);
+        } catch (e) {
+          _results.add(
+            DomainScanResult(
+              target: target,
+              ipResults: const [],
+              isActive: false,
+              diagnosticNote: 'Gagal memindai: $e',
+            ),
+          );
         }
         _completedCount++;
         notifyListeners();
       }
     }
 
-    final workerCount = _settings.threads.clamp(1, targets.length);
-    await Future.wait(List.generate(workerCount, (_) => worker()));
+    final workerCount = _settings.threads.clamp(1, 25);
+    await Future.wait([
+      if (discoveryFuture != null) discoveryFuture,
+      ...List.generate(workerCount, (_) => worker()),
+    ]);
 
     _isScanning = false;
-    _statusLabel = _stopRequested ? 'STOPPED' : 'DONE';
+    _statusLabel = _stopRequested ? 'DIHENTIKAN' : 'SELESAI';
+    _liveActivity = _stopRequested
+        ? 'Dihentikan pada $_completedCount/$_totalQueueCount target.'
+        : 'Selesai: $activeCount aktif dari $_completedCount target.';
 
     if (_results.isNotEmpty) {
       final entry = ScanHistoryEntry(
         id: DateTime.now().millisecondsSinceEpoch,
         timestamp: DateTime.now(),
-        totalTargets: _totalQueueCount,
+        totalTargets: _completedCount,
         activeCount: activeCount,
         cfCount: activeCfIpCount,
-        engineLabel: _settings.engineMode == EngineMode.local ? 'Lokal' : 'VPS',
         results: List<DomainScanResult>.from(_results),
       );
-      _history = [entry, ..._history].take(15).toList();
+      _history = [entry, ..._history].take(20).toList();
       await _repo.saveHistory(_history);
     }
 
     notifyListeners();
-    if (quotaError != null) return quotaError!;
     if (_stopRequested) return 'Pemindaian dihentikan.';
     return 'Scan selesai! $activeCount target aktif dari $_completedCount target.';
   }
@@ -316,7 +324,8 @@ class ScannerViewModel extends ChangeNotifier {
     _results = List<DomainScanResult>.from(entry.results);
     _totalQueueCount = entry.totalTargets;
     _completedCount = entry.results.length;
-    _statusLabel = 'HISTORY';
+    _statusLabel = 'RIWAYAT';
+    _liveActivity = 'Menampilkan riwayat (${entry.activeCount} aktif dari ${entry.totalTargets}).';
     notifyListeners();
   }
 
@@ -337,7 +346,7 @@ class ScannerViewModel extends ChangeNotifier {
     if (_results.isEmpty) return 'Lakukan scan terlebih dahulu.';
     if (!asCsv) {
       final text = _repo.formatActiveReport(_results);
-      await Share.share(text, subject: 'Hasil Scanbug Pro v3.0');
+      await Share.share(text, subject: 'Hasil Scanbug Pro v3.1');
       return 'Membuka dialog bagikan...';
     }
     try {
@@ -345,12 +354,28 @@ class ScannerViewModel extends ChangeNotifier {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/scanbug-${DateTime.now().millisecondsSinceEpoch}.csv');
       await file.writeAsString(csv);
-      await Share.shareXFiles([XFile(file.path)], text: 'Export CSV Scanbug Pro v3.0');
+      await Share.shareXFiles([XFile(file.path)], text: 'Export CSV Scanbug Pro v3.1');
       return 'CSV siap dibagikan!';
     } catch (_) {
       final text = _repo.formatCsvReport(_results);
-      await Share.share(text, subject: 'CSV Scanbug Pro v3.0');
+      await Share.share(text, subject: 'CSV Scanbug Pro v3.1');
       return 'Membagikan teks CSV...';
+    }
+  }
+
+  Future<String> shareQrisImage() async {
+    try {
+      final bytes = await rootBundle.load('assets/images/qris.jpeg');
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/QRIS-Mas-Angga-Store.jpg');
+      await file.writeAsBytes(bytes.buffer.asUint8List());
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: 'QRIS Donasi Sukarela Scanbug Pro — MAS ANGGA STORE',
+      );
+      return 'Membuka dialog simpan / bagikan QRIS...';
+    } catch (_) {
+      return 'Gagal menyiapkan gambar QRIS.';
     }
   }
 }

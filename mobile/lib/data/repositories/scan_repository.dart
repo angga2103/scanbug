@@ -2,20 +2,16 @@ import '../../domain/models/app_settings.dart';
 import '../../domain/models/scan_models.dart';
 import '../services/cdn_detector.dart';
 import '../services/local_scanner_service.dart';
-import '../services/remote_api_service.dart';
 import '../services/storage_service.dart';
 
 class ScanRepository {
   ScanRepository({
     required LocalScannerService localService,
-    required RemoteApiService remoteService,
     required StorageService storageService,
   })  : _localService = localService,
-        _remoteService = remoteService,
         _storageService = storageService;
 
   final LocalScannerService _localService;
-  final RemoteApiService _remoteService;
   final StorageService _storageService;
 
   Future<AppSettings> loadSettings() => _storageService.loadSettings();
@@ -24,81 +20,33 @@ class ScanRepository {
   Future<void> saveHistory(List<ScanHistoryEntry> h) => _storageService.saveHistory(h);
   Future<void> clearHistory() => _storageService.clearHistory();
 
-  Future<RemoteHealthResult> testVpsConnection(AppSettings settings) {
-    return _remoteService.testConnection(
-      baseUrl: settings.vpsUrl,
-      licenseKey: settings.licenseKey,
-    );
-  }
+  Future<DeviceNetworkInfo> fetchDeviceNetworkInfo() =>
+      _localService.fetchDeviceNetworkInfo();
 
-  Future<({List<String> subdomains, AuthInfo? auth})> grabSubdomains({
-    required String domain,
-    required AppSettings settings,
-    required String batchId,
-  }) async {
-    if (settings.engineMode == EngineMode.vps) {
-      return _remoteService.grabSubdomains(
-        baseUrl: settings.vpsUrl,
-        domain: domain,
-        licenseKey: settings.licenseKey,
-        batchId: batchId,
-      );
-    }
-    final subs = await _localService.grabSubdomains(domain);
-    return (subdomains: subs, auth: null);
-  }
+  Future<List<String>> discoverSubdomains(String domain) =>
+      _localService.discoverSubdomains(domain);
 
-  Future<({DomainScanResult result, AuthInfo? auth})> scanTarget({
+  Future<DomainScanResult> scanTarget({
     required String target,
     required AppSettings settings,
-    required String batchId,
-  }) async {
-    final ips = await _localService.resolveIps(target);
-    final ipResults = <IpScanResult>[];
-    AuthInfo? lastAuth;
-
-    for (final ip in ips) {
-      if (settings.engineMode == EngineMode.vps) {
-        final remote = await _remoteService.scanIp(
-          baseUrl: settings.vpsUrl,
-          targetHost: target,
-          ip: ip,
-          ports: settings.parsedPorts,
-          timeoutMs: settings.timeoutMs,
-          licenseKey: settings.licenseKey,
-          batchId: batchId,
-          probeHttp: settings.probeHttp,
-        );
-        ipResults.add(remote.result);
-        if (remote.auth != null) lastAuth = remote.auth;
-      } else {
-        final local = await _localService.scanIp(
-          targetHost: target,
-          ip: ip,
-          ports: settings.parsedPorts,
-          timeoutMs: settings.timeoutMs,
-          probeHttp: settings.probeHttp,
-        );
-        ipResults.add(local);
-      }
-    }
-
-    final isActive = ipResults.any((r) => r.hasOpenPort);
-    return (
-      result: DomainScanResult(
-        target: target,
-        ipResults: ipResults,
-        isActive: isActive,
-      ),
-      auth: lastAuth,
+  }) {
+    return _localService.scanTarget(
+      target: target,
+      ports: settings.parsedPorts,
+      timeoutMs: settings.timeoutMs,
+      probeHttp: settings.probeHttp,
+      customSni: settings.customSni,
     );
   }
 
   String formatActiveReport(List<DomainScanResult> results) {
     final active = results.where((r) => r.isActive).toList();
-    final buf = StringBuffer('=== IP AKTIF SCANBUG PRO v3.0 ===\n\n');
+    final buf = StringBuffer('=== IP AKTIF SCANBUG PRO v3.1 ===\n\n');
     for (final item in active) {
       buf.writeln('Target: ${item.target}');
+      if (item.cnames.isNotEmpty) {
+        buf.writeln('  CNAME: ${item.cnames.join(" -> ")}');
+      }
       for (final ip in item.ipResults) {
         final openPorts = ip.ports
             .where((p) => p.ok)
@@ -117,13 +65,15 @@ class ScanRepository {
 
   String formatCsvReport(List<DomainScanResult> results) {
     final buf = StringBuffer(
-      'Target,Status,IP,Country,CDN,OpenPorts,MinLatencyMs,HttpStatus,Server,WebSocket\n',
+      'Target,Status,IP,Country,ISP,CDN,OpenPorts,MinLatencyMs,HttpStatus,Server,WebSocket\n',
     );
     String esc(Object? v) => '"${(v ?? '').toString().replaceAll('"', '""')}"';
 
     for (final item in results) {
       if (item.ipResults.isEmpty) {
-        buf.writeln('${esc(item.target)},${esc(item.isActive ? "Active" : "Dead")},"","","","","","","",""');
+        buf.writeln(
+          '${esc(item.target)},${esc(item.isActive ? "Active" : "Dead")},"","","","","","","","",""',
+        );
         continue;
       }
       for (final ip in item.ipResults) {
@@ -133,6 +83,7 @@ class ScanRepository {
           esc(item.isActive ? 'Active' : 'Dead'),
           esc(ip.ip),
           esc(ip.country),
+          esc(ip.isp),
           esc(ip.cdn ?? 'NON-CF'),
           esc(open),
           esc(ip.minLatency ?? ''),

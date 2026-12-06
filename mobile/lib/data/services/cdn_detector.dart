@@ -80,15 +80,23 @@ class CdnDetector {
 
   static bool isCidr(String input) => _cidrRegex.hasMatch(input.trim());
 
-  static String? sanitizeDomain(String input) {
-    final cleaned = input
+  static String _stripSchemeAndPort(String input) {
+    return input
         .trim()
         .toLowerCase()
         .replaceFirst(RegExp(r'^https?://'), '')
         .replaceFirst(RegExp(r'/.*$'), '')
         .replaceFirst(RegExp(r':\d+$'), '')
-        .replaceFirst(RegExp(r'^\*\.'), '');
-    if (cleaned.isEmpty || cleaned.length > 253 || !_domainRegex.hasMatch(cleaned)) {
+        .replaceFirst(RegExp(r'^\*\.'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
+  static String? sanitizeDomain(String input) {
+    final cleaned = _stripSchemeAndPort(input);
+    if (cleaned.isEmpty ||
+        cleaned.length > 253 ||
+        isIpv4(cleaned) ||
+        !_domainRegex.hasMatch(cleaned)) {
       return null;
     }
     return cleaned;
@@ -131,6 +139,21 @@ class CdnDetector {
     return null;
   }
 
+  static String? detectByCnames(List<String> cnames) {
+    for (final raw in cnames) {
+      final c = raw.toLowerCase();
+      if (c.contains('cloudflare')) return 'Cloudflare';
+      if (c.contains('cloudfront')) return 'CloudFront';
+      if (c.contains('fastly')) return 'Fastly';
+      if (c.contains('akamai') || c.contains('edgekey') || c.contains('edgesuite')) {
+        return 'Akamai';
+      }
+      if (c.contains('vercel')) return 'Vercel';
+      if (c.contains('azureedge') || c.contains('azurefd')) return 'Azure CDN';
+    }
+    return null;
+  }
+
   static String? detectByHeaders(Map<String, String> headers) {
     final lower = {
       for (final e in headers.entries) e.key.toLowerCase(): e.value.toLowerCase(),
@@ -166,20 +189,24 @@ class CdnDetector {
     return list;
   }
 
+  /// Parses mixed domains, URLs, IPv4, IPv4:port, and CIDR ranges cleanly.
   static List<String> parseTargets(String rawInput) {
-    final lines = rawInput
-        .split(RegExp(r'[\r\n,]+'))
+    final tokens = rawInput
+        .split(RegExp(r'[\r\n,;\s]+'))
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty);
 
     final out = <String>{};
-    for (final line in lines) {
-      if (isCidr(line)) {
-        out.addAll(expandCidr(line, maxHosts: 256));
-      } else if (isIpv4(line)) {
-        out.add(line);
+    for (final token in tokens) {
+      if (isCidr(token)) {
+        out.addAll(expandCidr(token, maxHosts: 256));
+        continue;
+      }
+      final cleaned = _stripSchemeAndPort(token);
+      if (isIpv4(cleaned)) {
+        out.add(cleaned);
       } else {
-        final dom = sanitizeDomain(line);
+        final dom = sanitizeDomain(cleaned);
         if (dom != null) out.add(dom);
       }
     }

@@ -15,9 +15,9 @@ on:
         default: false
         type: boolean
       release_tag:
-        description: 'Nama tag release (contoh: v3.0.0)'
+        description: 'Nama tag release (contoh: v3.1.0)'
         required: false
-        default: 'v3.0.0'
+        default: 'v3.1.0'
         type: string
 
 permissions:

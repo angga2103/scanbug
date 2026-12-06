@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../domain/models/app_settings.dart';
 import '../view_models/scanner_view_model.dart';
 
 class HomeTabView extends StatefulWidget {
@@ -8,12 +7,12 @@ class HomeTabView extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.onNotify,
-    required this.onOpenResults,
+    required this.onStartScan,
   });
 
   final ScannerViewModel viewModel;
   final void Function(String message, {bool isError}) onNotify;
-  final VoidCallback onOpenResults;
+  final VoidCallback onStartScan;
 
   @override
   State<HomeTabView> createState() => _HomeTabViewState();
@@ -45,54 +44,66 @@ class _HomeTabViewState extends State<HomeTabView> {
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) {
         _syncControllerFromVm();
+        final net = vm.networkInfo;
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          vm.settings.engineMode == EngineMode.local
-                              ? Icons.bolt_rounded
-                              : Icons.cloud_done_rounded,
-                          size: 18,
-                          color: cs.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            vm.settings.engineMode == EngineMode.local
-                                ? 'Mode Lokal (Langsung dari Perangkat — Gratis & Unlimited)'
-                                : 'Mode Server VPS (${vm.settings.vpsUrl.isEmpty ? "Belum diatur" : vm.settings.vpsUrl})',
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.network_check_rounded, size: 18, color: cs.primary),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '100% Gratis • Langsung Koneksi HP',
                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                 ),
                           ),
-                        ),
-                      ],
-                    ),
-                    if (vm.authInfo != null && vm.settings.engineMode == EngineMode.vps) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        vm.authInfo!.isPremium
-                            ? 'VIP Aktif • Sisa ${vm.authInfo!.points ?? 0} Poin'
-                            : 'Mode Gratis VPS • Sisa limit: ${vm.authInfo!.freeLimitRemaining ?? 0}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Colors.amber.shade600,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          const SizedBox(height: 2),
+                          Text(
+                            net == null
+                                ? 'Ketuk tombol cek untuk melihat IP & Operator HP'
+                                : net.ok
+                                    ? '${net.ip} • ${net.isp.isEmpty ? net.country : net.isp}'
+                                    : (net.error ?? 'Koneksi offline'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                    IconButton(
+                      tooltip: 'Cek IP & Operator HP',
+                      onPressed: vm.isCheckingNetwork ? null : vm.refreshDeviceNetwork,
+                      icon: vm.isCheckingNetwork
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 20),
+                    ),
                   ],
                 ),
               ),
@@ -104,45 +115,21 @@ class _HomeTabViewState extends State<HomeTabView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'TARGET DOMAIN / IP / CIDR',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                              ),
-                        ),
-                        const Spacer(),
-                        FilledButton.tonalIcon(
-                          onPressed: vm.isGrabbing
-                              ? null
-                              : () async {
-                                  final msg = await vm.grabSubdomains();
-                                  widget.onNotify(msg);
-                                },
-                          icon: vm.isGrabbing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.radar_rounded, size: 16),
-                          label: Text(vm.isGrabbing ? 'Grabbing...' : 'Grab Subs'),
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    Text(
+                      'MASUKKAN DOMAIN, IP, ATAU CIDR',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
                           ),
-                        ),
-                      ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: _controller,
-                      maxLines: 6,
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+                      maxLines: 5,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
                       decoration: const InputDecoration(
-                        hintText: 'Masukkan 1 target per baris:\nudemy.com\n104.16.132.229\n104.16.132.0/29',
+                        hintText:
+                            'Bebas campur domain, IP, atau CIDR (1 per baris):\ncloudflare.com\n104.16.132.229\n104.16.132.0/29',
                       ),
                       onChanged: vm.setRawInput,
                     ),
@@ -150,8 +137,10 @@ class _HomeTabViewState extends State<HomeTabView> {
                     Row(
                       children: [
                         Text(
-                          '${vm.parsedTargetCount} target siap dipindai',
-                          style: Theme.of(context).textTheme.bodySmall,
+                          '${vm.parsedTargetCount} target terdeteksi',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                         const Spacer(),
                         TextButton(
@@ -178,6 +167,37 @@ class _HomeTabViewState extends State<HomeTabView> {
                         ),
                       ],
                     ),
+                    const Divider(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text(
+                        'Auto Cari Subdomain (Otomatis)',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: const Text(
+                        'Aktif otomatis untuk domain; dilewati otomatis jika input IP/CIDR',
+                        style: TextStyle(fontSize: 10.5),
+                      ),
+                      value: vm.settings.autoSubdomain,
+                      onChanged: vm.isScanning ? null : vm.toggleAutoSubdomain,
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: vm.isScanning ? vm.stopScan : widget.onStartScan,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: vm.isScanning ? Colors.redAccent : cs.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                        ),
+                        icon: Icon(vm.isScanning ? Icons.stop_rounded : Icons.radar_rounded),
+                        label: Text(
+                          vm.isScanning ? 'Hentikan Pemindaian' : 'Mulai Scan Otomatis',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -190,14 +210,16 @@ class _HomeTabViewState extends State<HomeTabView> {
                 _StatCard(
                   label: 'ACTIVE',
                   value: '${vm.activeCount}',
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF34D399)
-                      : const Color(0xFF059669),
+                  color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                 ),
                 const SizedBox(width: 8),
                 _StatCard(label: 'CF IPs', value: '${vm.activeCfIpCount}', color: Colors.orange),
                 const SizedBox(width: 8),
-                _StatCard(label: 'WS/CDN', value: '${vm.wsOrCdnActiveCount}', color: Colors.purpleAccent),
+                _StatCard(
+                  label: 'WS/CDN',
+                  value: '${vm.wsOrCdnActiveCount}',
+                  color: Colors.purpleAccent,
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -208,7 +230,7 @@ class _HomeTabViewState extends State<HomeTabView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'EXPORT & BAGIKAN',
+                      'EXPORT & BAGIKAN HASIL',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.6,
@@ -243,13 +265,13 @@ class _HomeTabViewState extends State<HomeTabView> {
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
-                      child: FilledButton.icon(
+                      child: FilledButton.tonalIcon(
                         onPressed: () async {
                           final msg = await vm.shareReport(asCsv: false);
                           widget.onNotify(msg, isError: vm.results.isEmpty);
                         },
                         icon: const Icon(Icons.share_rounded, size: 16),
-                        label: const Text('Share Hasil Scan'),
+                        label: const Text('Bagikan Ringkasan Hasil'),
                       ),
                     ),
                   ],

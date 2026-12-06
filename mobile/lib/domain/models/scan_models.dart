@@ -135,11 +135,15 @@ class DomainScanResult {
     required this.target,
     required this.ipResults,
     required this.isActive,
+    this.cnames = const [],
+    this.diagnosticNote,
   });
 
   final String target;
   final List<IpScanResult> ipResults;
   final bool isActive;
+  final List<String> cnames;
+  final String? diagnosticNote;
 
   bool get hasCloudflare => ipResults.any((r) => r.isCf);
   bool get hasOtherCdn => ipResults.any((r) => r.cdn != null && r.cdn != 'Cloudflare');
@@ -159,40 +163,38 @@ class DomainScanResult {
   Map<String, dynamic> toJson() => {
         'target': target,
         'isActive': isActive,
+        'cnames': cnames,
+        'diagnosticNote': diagnosticNote,
         'ipResults': ipResults.map((e) => e.toJson()).toList(),
       };
 
   factory DomainScanResult.fromJson(Map<String, dynamic> json) => DomainScanResult(
         target: (json['target'] as String?) ?? '',
         isActive: (json['isActive'] as bool?) ?? false,
+        cnames: ((json['cnames'] as List?) ?? const []).map((e) => e.toString()).toList(),
+        diagnosticNote: json['diagnosticNote'] as String?,
         ipResults: ((json['ipResults'] as List?) ?? [])
             .map((e) => IpScanResult.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
 }
 
-class AuthInfo {
-  const AuthInfo({
-    required this.allowed,
-    this.isPremium = false,
-    this.points,
-    this.freeLimitRemaining,
+class DeviceNetworkInfo {
+  const DeviceNetworkInfo({
+    required this.ok,
+    this.ip = '',
+    this.isp = '',
+    this.country = '',
+    this.city = '',
     this.error,
   });
 
-  final bool allowed;
-  final bool isPremium;
-  final int? points;
-  final int? freeLimitRemaining;
+  final bool ok;
+  final String ip;
+  final String isp;
+  final String country;
+  final String city;
   final String? error;
-
-  factory AuthInfo.fromJson(Map<String, dynamic> json) => AuthInfo(
-        allowed: (json['allowed'] as bool?) ?? true,
-        isPremium: (json['isPremium'] as bool?) ?? false,
-        points: (json['points'] as num?)?.toInt(),
-        freeLimitRemaining: (json['limit'] as num?)?.toInt(),
-        error: json['error'] as String?,
-      );
 }
 
 class ScanHistoryEntry {
@@ -202,7 +204,6 @@ class ScanHistoryEntry {
     required this.totalTargets,
     required this.activeCount,
     required this.cfCount,
-    required this.engineLabel,
     required this.results,
   });
 
@@ -211,7 +212,6 @@ class ScanHistoryEntry {
   final int totalTargets;
   final int activeCount;
   final int cfCount;
-  final String engineLabel;
   final List<DomainScanResult> results;
 
   Map<String, dynamic> toJson() => {
@@ -220,7 +220,6 @@ class ScanHistoryEntry {
         'totalTargets': totalTargets,
         'activeCount': activeCount,
         'cfCount': cfCount,
-        'engineLabel': engineLabel,
         'results': results.map((e) => e.toJson()).toList(),
       };
 
@@ -230,7 +229,6 @@ class ScanHistoryEntry {
         totalTargets: (json['totalTargets'] as num?)?.toInt() ?? 0,
         activeCount: (json['activeCount'] as num?)?.toInt() ?? 0,
         cfCount: (json['cfCount'] as num?)?.toInt() ?? 0,
-        engineLabel: (json['engineLabel'] as String?) ?? 'Lokal',
         results: ((json['results'] as List?) ?? [])
             .map((e) => DomainScanResult.fromJson(e as Map<String, dynamic>))
             .toList(),

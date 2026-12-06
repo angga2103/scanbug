@@ -81,7 +81,7 @@ class HistoryTabView extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                   subtitle: Text(
-                    '$formatted • [${entry.engineLabel}] • ${entry.totalTargets} target • ${entry.activeCount} aktif • ${entry.cfCount} CF',
+                    '$formatted • ${entry.totalTargets} target • ${entry.activeCount} aktif • ${entry.cfCount} CF',
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: FilledButton.tonal(

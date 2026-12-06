@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../view_models/scanner_view_model.dart';
 import 'history_tab_view.dart';
 import 'home_tab_view.dart';
+import 'info_donation_tab_view.dart';
 import 'results_tab_view.dart';
 import 'settings_tab_view.dart';
 
@@ -32,6 +33,23 @@ class _ScannerShellViewState extends State<ScannerShellView> {
       );
   }
 
+  Future<void> _triggerScan() async {
+    final vm = widget.viewModel;
+    if (vm.isScanning) {
+      vm.stopScan();
+      _notify('Menghentikan pemindaian...', isError: true);
+      return;
+    }
+    if (vm.parsedTargetCount == 0) {
+      _notify('Masukkan minimal 1 domain, IP, atau CIDR terlebih dahulu.', isError: true);
+      setState(() => _tabIndex = 0);
+      return;
+    }
+    setState(() => _tabIndex = 1);
+    final msg = await vm.startScan();
+    _notify(msg);
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
@@ -39,13 +57,15 @@ class _ScannerShellViewState extends State<ScannerShellView> {
       listenable: vm,
       builder: (context, _) {
         final pct = (vm.progress * 100).round();
+        final showFab = _tabIndex <= 1;
+
         return Scaffold(
           appBar: AppBar(
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Scanbug Pro v3.0',
+                  'Scanbug Pro v3.1',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                 ),
                 Text(
@@ -79,7 +99,7 @@ class _ScannerShellViewState extends State<ScannerShellView> {
               HomeTabView(
                 viewModel: vm,
                 onNotify: _notify,
-                onOpenResults: () => setState(() => _tabIndex = 1),
+                onStartScan: _triggerScan,
               ),
               ResultsTabView(
                 viewModel: vm,
@@ -94,24 +114,22 @@ class _ScannerShellViewState extends State<ScannerShellView> {
                 viewModel: vm,
                 onNotify: _notify,
               ),
+              InfoDonationTabView(
+                viewModel: vm,
+                onNotify: _notify,
+              ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () async {
-              if (vm.isScanning) {
-                vm.stopScan();
-                _notify('Menghentikan pemindaian...', isError: true);
-              } else {
-                setState(() => _tabIndex = 1);
-                final msg = await vm.startScan();
-                _notify(msg);
-              }
-            },
-            backgroundColor: vm.isScanning ? Colors.redAccent : Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
-            icon: Icon(vm.isScanning ? Icons.stop_rounded : Icons.play_arrow_rounded),
-            label: Text(vm.isScanning ? 'Stop' : 'Scan'),
-          ),
+          floatingActionButton: showFab
+              ? FloatingActionButton.extended(
+                  onPressed: _triggerScan,
+                  backgroundColor:
+                      vm.isScanning ? Colors.redAccent : Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  icon: Icon(vm.isScanning ? Icons.stop_rounded : Icons.play_arrow_rounded),
+                  label: Text(vm.isScanning ? 'Stop' : 'Scan'),
+                )
+              : null,
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tabIndex,
             onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
@@ -120,6 +138,10 @@ class _ScannerShellViewState extends State<ScannerShellView> {
               NavigationDestination(icon: Icon(Icons.bolt_rounded), label: 'Hasil'),
               NavigationDestination(icon: Icon(Icons.history_rounded), label: 'Riwayat'),
               NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Setting'),
+              NavigationDestination(
+                icon: Icon(Icons.volunteer_activism_rounded),
+                label: 'Donasi',
+              ),
             ],
           ),
         );
