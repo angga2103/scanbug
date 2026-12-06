@@ -1,0 +1,89 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Buat GitHub Release dengan file APK'
+        required: false
+        default: false
+        type: boolean
+      release_tag:
+        description: 'Nama tag release (contoh: v3.0.0)'
+        required: false
+        default: 'v3.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Scanbug Pro Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Get Flutter packages
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze & Test Flutter app
+        working-directory: mobile
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Universal Release APK
+        working-directory: mobile
+        run: flutter build apk --release
+
+      - name: Build Split-per-ABI Release APKs
+        working-directory: mobile
+        run: flutter build apk --release --split-per-abi
+
+      - name: Package APK artifacts & SHA256 checksums
+        run: |
+          mkdir -p dist
+          VERSION=$(grep '^version:' mobile/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk "dist/ScanbugPro-v${VERSION}-universal.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/ScanbugPro-v${VERSION}-arm64-v8a.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/ScanbugPro-v${VERSION}-armeabi-v7a.apk"
+          cp mobile/build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/ScanbugPro-v${VERSION}-x86_64.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanbug-pro-apks
+          path: dist/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: "Scanbug Pro ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}"
+          generate_release_notes: true
+          files: dist/*

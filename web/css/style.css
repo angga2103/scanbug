@@ -1,0 +1,95 @@
+:root {
+  --bg-page: #f3f4f6;
+  --bg-card: #ffffff;
+  --bg-soft: #f9fafb;
+  --border-color: #e5e7eb;
+  --text-main: #111827;
+  --text-muted: #6b7280;
+}
+
+html.dark {
+  --bg-page: #0b1120;
+  --bg-card: #111827;
+  --bg-soft: #1e293b;
+  --border-color: #1f2937;
+  --text-main: #f3f4f6;
+  --text-muted: #9ca3af;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glass-card {
+  background: var(--bg-card);
+  border-radius: 1rem;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+}
+
+.input-soft {
+  background: var(--bg-soft);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: 0.75rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-soft:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+  outline: none;
+}
+
+.ping-fast {
+  color: #15803d;
+  border-left: 3px solid #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.ping-med {
+  color: #c2410c;
+  border-left: 3px solid #f97316;
+  background: rgba(249, 115, 22, 0.12);
+}
+
+.ping-slow {
+  color: #b91c1c;
+  border-left: 3px solid #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+html.dark .ping-fast { color: #86efac; }
+html.dark .ping-med { color: #fdba74; }
+html.dark .ping-slow { color: #fca5a5; }
+
+.tab-active {
+  background-color: #059669;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(5, 150, 105, 0.28);
+}
+
+.tab-inactive {
+  background-color: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+@keyframes slideDownSmooth {
+  0% { transform: translateY(-18px) scale(0.95); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes fadeOutUp {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-18px) scale(0.95); opacity: 0; }
+}
+
+.toast-enter { animation: slideDownSmooth 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.toast-exit { animation: fadeOutUp 0.25s ease-in forwards; }
